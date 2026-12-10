@@ -1,15 +1,15 @@
 ---
 name: use-dual-terminal-race
-description: Record two coding agents racing the same task side by side — one agent per fresh Slicer microVM, each bridged into a host xterm (slicer vm shell) on a host Xvfb display, captured with ffmpeg. Use when asked to record a two-agent race, side-by-side model comparison, or dual-terminal demo video.
+description: Record two coding agents racing the same task side by side — one agent per fresh DicerVM microVM, each bridged into a host xterm (dicer vm shell) on a host Xvfb display, captured with ffmpeg. Use when asked to record a two-agent race, side-by-side model comparison, or dual-terminal demo video.
 allowed-tools: Bash
 ---
 
 # Use Dual-Terminal Race — two agents, two VMs, one video
 
-Two opencode agents, each in its own fresh Slicer microVM, run the same task
+Two opencode agents, each in its own fresh DicerVM microVM, run the same task
 side by side and are recorded as one video. The terminals are *real* xterms
 on a *real* X server (Xvfb) **on the host**; each xterm bridges into its VM
-with `slicer vm shell` and attaches to a guest tmux session.
+with `dicer vm shell` and attaches to a guest tmux session.
 
 This is the two-VM, host-display variant of `use-xvfb-terminal-recording`
 (which runs Xvfb and xterm inside a single VM).
@@ -18,7 +18,7 @@ This is the two-VM, host-display variant of `use-xvfb-terminal-recording`
 
 - One VM per agent: each model gets a clean, identical machine; a failure or
   a stuck agent on one side cannot corrupt the other.
-- Xvfb + xterm on the host: `slicer vm shell` gives a clean PTY per VM;
+- Xvfb + xterm on the host: `dicer vm shell` gives a clean PTY per VM;
   xterm renders it with a real font; ffmpeg x11grabs the whole screen. No
   nested display plumbing, no per-VM X server.
 - Guest tmux (`demo` session): the agent survives xterm/bridge reconnects,
@@ -29,7 +29,7 @@ This is the two-VM, host-display variant of `use-xvfb-terminal-recording`
 
 - `xvfb`, `xterm`, `fonts-dejavu-core`, `ffmpeg`, `imagemagick` (import),
   `x11-utils` (xwininfo) on the host.
-- Slicer daemon running; `opencode` + `~/.local/share/opencode/auth.json` +
+- DicerVM daemon running; `opencode` + `~/.local/share/opencode/auth.json` +
   `~/.config/opencode/opencode.json` on the host (they get copied into the
   VMs).
 - An inlets tunnel for delivery (optional).
@@ -44,15 +44,15 @@ pgrep -a Xvfb && ls /tmp/.X11-unix/   # -> X99
 ## Step 1 — Provision the two VMs
 
 ```bash
-slicer opencode --name ds --tag workflow=k3sup-race --tag model=deepseek
-slicer opencode --name qw --tag workflow=k3sup-race --tag model=qwen
+dicer opencode --name ds --tag workflow=k3sup-race --tag model=deepseek
+dicer opencode --name qw --tag workflow=k3sup-race --tag model=qwen
 ```
 
 - No path argument: provision-only (VM + git identity + opencode creds +
   config + cached opencode binary). Nothing is copied from the host.
 - **`--name` is essential**: the allocated hostname (e2e-N) is unpredictable
   after deletions; the friendly name is the stable handle.
-- `slicer opencode` copies the host's opencode config and auth into each VM.
+- `dicer opencode` copies the host's opencode config and auth into each VM.
 
 ## Step 2 — Fix the config inside the VMs
 
@@ -62,8 +62,8 @@ Correct it to the LAN-reachable address (e.g. `http://192.168.1.14:8900/v1`),
 write the corrected config locally, then:
 
 ```bash
-slicer vm cp ./opencode-vm.json ds:~/.config/opencode/opencode.json
-slicer vm cp ./opencode-vm.json qw:~/.config/opencode/opencode.json
+dicer vm cp ./opencode-vm.json ds:~/.config/opencode/opencode.json
+dicer vm cp ./opencode-vm.json qw:~/.config/opencode/opencode.json
 ```
 
 **Pin the model explicitly with `-m provider/model` at launch** — do not rely
@@ -73,7 +73,7 @@ Smoke-test both endpoints from a VM before recording (a dead model mid-take
 is an unrecoverable dead pane):
 
 ```bash
-slicer vm exec ds -- 'curl -fsS -m 30 <endpoint>/v1/chat/completions -H "Content-Type: application/json" -H "Authorization: Bearer <key>" -d "{\"model\":\"<model>\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with exactly: OK\"}],\"max_tokens\":10}"'
+dicer vm exec ds -- 'curl -fsS -m 30 <endpoint>/v1/chat/completions -H "Content-Type: application/json" -H "Authorization: Bearer <key>" -d "{\"model\":\"<model>\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with exactly: OK\"}],\"max_tokens\":10}"'
 ```
 
 For OAuth providers (e.g. toilgate), extract the `access` token from
@@ -89,11 +89,11 @@ relevant skill in so each model follows a verified flow but keeps its
 liberties:
 
 ```bash
-slicer vm cp ./SKILL.md ds:~/.config/opencode/skills/use-k3s/SKILL.md
-slicer vm cp ./SKILL.md qw:~/.config/opencode/skills/use-k3s/SKILL.md
+dicer vm cp ./SKILL.md ds:~/.config/opencode/skills/use-k3s/SKILL.md
+dicer vm cp ./SKILL.md qw:~/.config/opencode/skills/use-k3s/SKILL.md
 ```
 
-Verify discovery: `slicer vm exec ds -- 'cd ~ && opencode debug skill'`.
+Verify discovery: `dicer vm exec ds -- 'cd ~ && opencode debug skill'`.
 
 ## Step 4 — Guest tmux + launch the agents
 
@@ -115,7 +115,7 @@ tmux send-keys -t demo 'opencode --auto -m provider/model' Enter
 
 ## Step 5 — xterms on the host display
 
-**Kill stale xterms first** — when a VM is deleted the `slicer vm shell`
+**Kill stale xterms first** — when a VM is deleted the `dicer vm shell`
 bridge dies but the xterm window lingers:
 
 ```bash
@@ -127,10 +127,10 @@ Then:
 ```bash
 DISPLAY=:99 setsid xterm -bg black -fg '#d4d4d4' -fa 'DejaVu Sans Mono' -fs 14 \
   -geometry 73x41+0+0 -title ds \
-  -e slicer vm shell ds --bootstrap 'sleep 1; tmux attach -t demo' </dev/null >/dev/null 2>&1 &
+  -e dicer vm shell ds --bootstrap 'sleep 1; tmux attach -t demo' </dev/null >/dev/null 2>&1 &
 DISPLAY=:99 setsid xterm -bg black -fg '#d4d4d4' -fa 'DejaVu Sans Mono' -fs 14 \
   -geometry 73x41+955+0 -title qw \
-  -e slicer vm shell qw --bootstrap 'sleep 1; tmux attach -t demo' </dev/null >/dev/null 2>&1 &
+  -e dicer vm shell qw --bootstrap 'sleep 1; tmux attach -t demo' </dev/null >/dev/null 2>&1 &
 ```
 
 - **`-fa` (fontconfig face) with `-fs`** — `-fs` alone = tiny VGA font.
@@ -146,8 +146,8 @@ DISPLAY=:99 setsid xterm -bg black -fg '#d4d4d4' -fa 'DejaVu Sans Mono' -fs 14 \
    evals typed input and unbalanced quotes abort the run):
 
    ```bash
-   slicer vm exec ds -- "tmux send-keys -t demo '$PROMPT'"
-   slicer vm exec qw -- "tmux send-keys -t demo '$PROMPT'"
+   dicer vm exec ds -- "tmux send-keys -t demo '$PROMPT'"
+   dicer vm exec qw -- "tmux send-keys -t demo '$PROMPT'"
    ```
 
 2. Confirm it sits in the composer:
@@ -164,8 +164,8 @@ DISPLAY=:99 setsid xterm -bg black -fg '#d4d4d4' -fa 'DejaVu Sans Mono' -fs 14 \
 4. Flash Enter in both — **no stagger needed**; simultaneous reads fine:
 
    ```bash
-   slicer vm exec ds -- 'tmux send-keys -t demo Enter'
-   slicer vm exec qw -- 'tmux send-keys -t demo Enter'
+   dicer vm exec ds -- 'tmux send-keys -t demo Enter'
+   dicer vm exec qw -- 'tmux send-keys -t demo Enter'
    ```
 
 ## Step 7 — Monitor to completion
@@ -173,7 +173,7 @@ DISPLAY=:99 setsid xterm -bg black -fg '#d4d4d4' -fa 'DejaVu Sans Mono' -fs 14 \
 Poll the panes (never scrape the xterm):
 
 ```bash
-slicer vm exec ds -- 'tmux capture-pane -t demo -p | grep -vE "^\s*$" | tail -12'
+dicer vm exec ds -- 'tmux capture-pane -t demo -p | grep -vE "^\s*$" | tail -12'
 ```
 
 - `esc interrupt` in the status line = still working; cwd shown = turn done.
@@ -225,19 +225,19 @@ chrome (~`#0a0a0a`) with light text, not a black or single-colour frame.
 ## Step 10 — Clean up
 
 ```bash
-slicer vm delete ds
-slicer vm delete qw
+dicer vm delete ds
+dicer vm delete qw
 ```
 
 ## Gotchas
 
-- **Stale xterms after VM deletion**: the `slicer vm shell` bridge dies but
+- **Stale xterms after VM deletion**: the `dicer vm shell` bridge dies but
   the xterm window lingers. `pkill -x xterm` before relaunching (only if you
   own the display).
 - **`pkill tmux` kills every session on the guest** — kill by session name.
-- **`slicer vm exec` with a backgrounded GUI hangs** the round-trip; xterm
+- **`dicer vm exec` with a backgrounded GUI hangs** the round-trip; xterm
   launches happen on the host here, so this only bites for in-VM daemons
-  (use `slicer vm bg exec`).
+  (use `dicer vm bg exec`).
 - **Odd dimensions**: libx264 needs even width/height; 1920x1080 is fine,
   but if you crop to window size (e.g. 1902x1029) drop to 1902x1028.
 - **Model first-token latency** (10–20s+ on reasoning models) is the main

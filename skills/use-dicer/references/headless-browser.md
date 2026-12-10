@@ -1,7 +1,7 @@
 # Headless browser and DOM rendering
 
 Use a real browser when a task needs JavaScript execution, DOM/layout fidelity,
-or screenshot evidence inside a SlicerVM. Keep browser installations in a
+or screenshot evidence inside a DicerVM VM. Keep browser installations in a
 disposable VM unless they are intentionally part of a reusable image.
 
 ## Choose the smallest suitable route
@@ -12,7 +12,7 @@ disposable VM unless they are intentionally part of a reusable image.
 | Playwright Chromium headless shell + minimal libraries | 544.8 MiB | Chromium-specific rendering or direct `--dump-dom` |
 | Playwright Chromium + `install-deps` | 651.0 MiB | Convenience matters more than footprint |
 
-These figures were measured in fresh Ubuntu 24.04 arm64 SlicerVMs on
+These figures were measured in fresh Ubuntu 24.04 arm64 microVMs on
 2026-08-08, after removing apt indexes and npm caches. Browser versions,
 distribution packages, and architectures will change the result.
 
@@ -27,14 +27,14 @@ Ubuntu runtime libraries. The Mozilla redirect selects the current stable
 release:
 
 ```bash
-slicer vm exec "$VM_NAME" --cwd /home/ubuntu \
+dicer vm exec "$VM_NAME" --cwd /home/ubuntu \
   --env HOME=/home/ubuntu -- \
   "curl -fsSL \
      'https://download.mozilla.org/?product=firefox-latest&os=linux64-aarch64&lang=en-US' \
      -o /tmp/firefox.tar.xz && \
    tar -xJf /tmp/firefox.tar.xz && rm /tmp/firefox.tar.xz"
 
-slicer vm exec "$VM_NAME" --uid 0 -- \
+dicer vm exec "$VM_NAME" --uid 0 -- \
   "DEBIAN_FRONTEND=noninteractive apt-get update && \
    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
      libgtk-3-0t64 libasound2t64 fonts-liberation libx11-xcb1"
@@ -50,16 +50,16 @@ simple pages or localhost dev servers where assets are already local:
 ```bash
 URL=http://127.0.0.1:8080/
 
-slicer vm exec "$VM_NAME" --uid 0 -- \
+dicer vm exec "$VM_NAME" --uid 0 -- \
   "install -d -o 1000 -g 1000 /tmp/firefox-profile"
 
-slicer vm exec "$VM_NAME" --cwd /home/ubuntu -- \
+dicer vm exec "$VM_NAME" --cwd /home/ubuntu -- \
   "env -u DISPLAY MOZ_HEADLESS=1 MOZ_WEBRENDER=0 LIBGL_ALWAYS_SOFTWARE=1 \
      /home/ubuntu/firefox/firefox \
        --headless --no-remote --profile /tmp/firefox-profile \
        --window-size 1280,720 --screenshot /tmp/page.png '$URL'"
 
-slicer vm cp "$VM_NAME":/tmp/page.png ./page.png
+dicer vm cp "$VM_NAME":/tmp/page.png ./page.png
 ```
 
 **`--screenshot` fires before images finish loading.** The CLI flag waits
@@ -77,21 +77,21 @@ before `captureScreenshot` ensures images have loaded.
 Firefox's CLI does not have a `--dump-dom` switch. For both the
 post-JavaScript DOM and a screenshot with fully-loaded assets, run its
 built-in WebDriver BiDi server on loopback. The skill ships a Node.js
-client (`scripts/firefox-bidi.mjs`); check `node --version` first — not
-all slicer images include Node (Ubuntu 22.04 x86_64 images do not). When
-Node is unavailable, the same BiDi protocol works from Python using only
+client (`scripts/firefox-bidi.mjs`); check `node --version` first — the
+`dicer-systemd` image does not include Node, but it does include python3.
+When Node is unavailable, the same BiDi protocol works from Python using only
 the standard library (`scripts/firefox-bidi.py`).
 
 ```bash
 # Node.js client (when node is available):
-slicer vm cp skills/use-slicer/scripts/firefox-bidi.mjs \
+dicer vm cp skills/use-dicer/scripts/firefox-bidi.mjs \
   "$VM_NAME":/tmp/firefox-bidi.mjs
 
 # Python stdlib client (no Node.js required):
-slicer vm cp skills/use-slicer/scripts/firefox-bidi.py \
+dicer vm cp skills/use-dicer/scripts/firefox-bidi.py \
   "$VM_NAME":/tmp/firefox-bidi.py
 
-slicer vm bg exec "$VM_NAME" --cwd /home/ubuntu \
+dicer vm bg exec "$VM_NAME" --cwd /home/ubuntu \
   --shell=/bin/bash -- \
   "mkdir -p /tmp/firefox-profile && \
    env -u DISPLAY MOZ_HEADLESS=1 MOZ_WEBRENDER=0 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -100,24 +100,24 @@ slicer vm bg exec "$VM_NAME" --cwd /home/ubuntu \
        --remote-debugging-port 9222 about:blank"
 
 # Wait for the debugging port to be ready.
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "ss -tlnp | grep 9222"
 
 # Capture with whichever client is available:
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "node /tmp/firefox-bidi.mjs \
      'https://example.com' /tmp/page.dom.html /tmp/page.png"
 # or:
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "python3 /tmp/firefox-bidi.py \
      'https://example.com' /tmp/page.dom.html /tmp/page.png"
 
-slicer vm cp "$VM_NAME":/tmp/page.png ./page.png
-slicer vm cp "$VM_NAME":/tmp/page.dom.html ./page.dom.html
+dicer vm cp "$VM_NAME":/tmp/page.png ./page.png
+dicer vm cp "$VM_NAME":/tmp/page.dom.html ./page.dom.html
 ```
 
 The script ends the BiDi session, but Firefox may keep the dedicated browser
-process alive. Check `slicer vm bg info`, kill it if it remains running, then
+process alive. Check `dicer vm bg info`, kill it if it remains running, then
 remove the completed background record. The debugging endpoint has no
 authentication, so leave it bound to loopback and do not port-forward it.
 
@@ -126,7 +126,7 @@ authentication, so leave it bound to loopback and do not port-forward it.
 Install the headless shell as the guest user:
 
 ```bash
-slicer vm exec "$VM_NAME" --cwd /home/ubuntu \
+dicer vm exec "$VM_NAME" --cwd /home/ubuntu \
   --env HOME=/home/ubuntu -- \
   "npx --yes playwright install chromium-headless-shell"
 ```
@@ -136,7 +136,7 @@ the missing libraries. For Playwright headless shell 151.0.7922.34 on Ubuntu
 24.04 arm64, this tested set was sufficient:
 
 ```bash
-slicer vm exec "$VM_NAME" --uid 0 -- \
+dicer vm exec "$VM_NAME" --uid 0 -- \
   "DEBIAN_FRONTEND=noninteractive apt-get update && \
    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
      libnspr4 libnss3 libatk1.0-0t64 libx11-6 libxcomposite1 \
@@ -148,7 +148,7 @@ For a broader, version-tolerant installation, use Playwright's dependency
 installer instead. It installs substantially more packages, including Xvfb:
 
 ```bash
-slicer vm exec "$VM_NAME" --uid 0 --cwd /root \
+dicer vm exec "$VM_NAME" --uid 0 --cwd /root \
   --env DEBIAN_FRONTEND=noninteractive -- \
   "npx --yes playwright install-deps chromium"
 ```
@@ -158,7 +158,7 @@ Render both outputs directly:
 ```bash
 URL=http://127.0.0.1:8080/
 
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "BROWSER=\$(find /home/ubuntu/.cache/ms-playwright \
       -type f -path '*/chrome-linux/headless_shell' -print -quit); \
    test -n \"\$BROWSER\"; \
@@ -168,8 +168,8 @@ slicer vm exec "$VM_NAME" -- \
       --dump-dom --screenshot=/tmp/page.png \
       '$URL' > /tmp/page.dom.html"
 
-slicer vm cp "$VM_NAME":/tmp/page.png ./page.png
-slicer vm cp "$VM_NAME":/tmp/page.dom.html ./page.dom.html
+dicer vm cp "$VM_NAME":/tmp/page.png ./page.png
+dicer vm cp "$VM_NAME":/tmp/page.dom.html ./page.dom.html
 ```
 
 `--no-sandbox` refers to Chromium's process sandbox. Use it only inside the
@@ -181,7 +181,7 @@ without a GPU; judge success by the exit status and output files.
 Reclaim transient data while retaining the browser and runtime libraries:
 
 ```bash
-slicer vm exec "$VM_NAME" --uid 0 -- \
+dicer vm exec "$VM_NAME" --uid 0 -- \
   "rm -rf /home/ubuntu/.npm /root/.npm /var/lib/apt/lists/*"
 ```
 

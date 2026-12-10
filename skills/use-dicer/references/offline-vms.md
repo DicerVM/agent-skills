@@ -1,26 +1,24 @@
-# Offline VMs on macOS and Linux
+# Offline VMs
 
 Prepare dependencies with networking, commit the stopped VM's disk, then fork
-offline VMs with no virtual NIC. Supported builds provide this for macOS
-`sbox` VMs and Linux Firecracker VMs. On macOS, the built-in `slicer-1` keeps
-VZ NAT. Linux Cloud Hypervisor, QEMU, and hot (memory) forks
-do not support `none`; use a disk commit for offline forks.
+offline VMs with no virtual NIC. Hot (memory) forks do not support `none`;
+use a disk commit for offline forks.
 
 ## Check support
 
-Use a Slicer CLI and daemon that implement network attachment selection
-for the target platform. Check the installed client before constructing
+Use a DicerVM CLI and daemon that implement network attachment selection.
+Check the installed client before constructing
 commands:
 
 ```bash
-slicer version
-slicer info
-slicer vm add --help
-slicer vm fork --help
+dicer version
+dicer info
+dicer vm add --help
+dicer vm fork --help
 ```
 
 Both commands must expose `--network`. Client support alone does not establish
-daemon support. For an offline VM, check that `slicer vm describe VM_REF --json`
+daemon support. For an offline VM, check that `dicer vm describe VM_REF --json`
 reports `network.mode: "none"` and an empty `ip` before copying inputs or
 running the workload. If the daemon rejects the request or the VM has
 networking, stop and use compatible client and daemon versions. Do not
@@ -28,58 +26,57 @@ silently omit `none` after an error.
 
 ## Network selection
 
-`none` is the only non-empty `--network` value on both platforms:
+`none` is the only non-empty `--network` value:
 
 | Selection on creation or disk fork | Result |
 |------------------------------------|--------|
 | `--network none` | No NIC or IP lease |
-| Omit `--network`, or use `--network=""` | Host-group networking (VZ NAT on macOS) |
+| Omit `--network`, or use `--network=""` | Host-group networking |
 
 Request `--network none` for every offline fork, even when the source VM
 was offline. The source or commit does not determine the child's attachment.
 Omit the flag to create a networked fork for updating dependencies.
 
-A VM keeps its attachment across shutdown/relaunch; Linux suspend/restore
+A VM keeps its attachment across shutdown/relaunch; suspend/restore
 also preserves it across daemon restarts. These operations resume the same
 VM, whereas a fork selects networking anew.
 
-Linux disk commits and forks require a bridge or isolated host group, even
+Disk commits and forks require a bridge or isolated host group, even
 for offline VMs. CNI/macvtap groups support offline creation, but cannot
 commit or fork. Offline host groups are unsupported; select `none` per VM.
 
-VM descriptions report `network.mode: "none"` for offline VMs. Linux also
-reports `network.override.mode: "none"` for the saved no-NIC attachment;
-online attachments omit that override field. macOS reports `"nat"` for VZ
-NAT; description values are not network-selection arguments.
+VM descriptions report `network.mode: "none"` for offline VMs, and
+`network.override.mode: "none"` for the saved no-NIC attachment; online
+attachments omit that override field. Description values are not
+network-selection arguments.
 
 Do not combine `none` with an explicit IP or allow/drop overrides, even empty
-lists. Linux offline forks clear inherited firewall overrides; online forks
-retain them. macOS rejects per-VM allow/drop policies.
+lists. Offline forks clear inherited firewall overrides; online forks
+retain them.
 
 ## Prepare online, then fork offline
 
-This example uses Ubuntu, local `jq`, and an already running daemon. On
-macOS, use `GROUP=sbox`. On Linux, set `GROUP` to an existing Firecracker
-bridge or isolated host group. Use the session's configured endpoint or
-local socket auto-detection.
+This example uses Ubuntu, local `jq`, and an already running daemon. Set
+`GROUP` to an existing bridge or isolated host group. Use the session's
+configured endpoint.
 
-The source VM needs outbound access for package installation; if macOS `sbox` is
-forced through Slicer Proxy, follow the hot-client setup in
-[cold-forking.md](cold-forking.md#macos-with-slicer-proxy) during preparation
-and remove its token before committing.
+The source VM needs outbound access for package installation; if the host
+group is forced through DicerVM Proxy, give the source VM a proxy client
+during preparation (see [cold-forking.md](cold-forking.md)) and remove its
+token before committing.
 
 ```bash
 set -e -o pipefail
-# Linux: replace sbox with an existing Firecracker bridge or isolated group.
+# Replace sbox with an existing bridge or isolated host group.
 GROUP=sbox
 WORKFLOW=offline-jq-$(date +%Y%m%d-%H%M%S)
 SOURCE_VM="$WORKFLOW-source"
 FORKED_VM="$WORKFLOW-fork"
 
-SOURCE_HOSTNAME=$(slicer vm add "$GROUP" --name "$SOURCE_VM" \
+SOURCE_HOSTNAME=$(dicer vm add "$GROUP" --name "$SOURCE_VM" \
   --tag "workflow=$WORKFLOW" --persistent \
   --wait --json | jq -er '.hostname')
-slicer vm exec "$SOURCE_VM" --uid 0 -- \
+dicer vm exec "$SOURCE_VM" --uid 0 -- \
   "apt-get update && apt-get install -y jq"
 ```
 
@@ -87,20 +84,20 @@ Run the [shutdown and status check](shutdown.md) with `VM_REF="$SOURCE_VM"`.
 Once it succeeds, commit the disk and fork the offline VM:
 
 ```bash
-COMMIT=$(slicer vm commit "$SOURCE_VM" --json | jq -er '.commit_id')
+COMMIT=$(dicer vm commit "$SOURCE_VM" --json | jq -er '.commit_id')
 # The committed disk remains usable after source deletion.
-slicer vm delete "$SOURCE_VM"
+dicer vm delete "$SOURCE_VM"
 
-FORKED_HOSTNAME=$(slicer vm fork "$COMMIT" --name "$FORKED_VM" \
+FORKED_HOSTNAME=$(dicer vm fork "$COMMIT" --name "$FORKED_VM" \
   --tag "workflow=$WORKFLOW" --network none --wait --json | jq -er '.hostname')
-slicer vm describe "$FORKED_VM" --json |
+dicer vm describe "$FORKED_VM" --json |
   jq -e '.network.mode == "none" and (.ip == null or .ip == "")' >/dev/null
-slicer vm exec "$FORKED_VM" -- jq --version
-slicer vm exec "$FORKED_VM" -- ls /sys/class/net
+dicer vm exec "$FORKED_VM" -- jq --version
+dicer vm exec "$FORKED_VM" -- ls /sys/class/net
 
 # Native file copy also works without an IP address.
-slicer vm exec "$FORKED_VM" -- "jq --version > /tmp/jq-version.txt"
-slicer vm cp "$FORKED_VM":/tmp/jq-version.txt "./$WORKFLOW-jq-version.txt"
+dicer vm exec "$FORKED_VM" -- "jq --version > /tmp/jq-version.txt"
+dicer vm cp "$FORKED_VM":/tmp/jq-version.txt "./$WORKFLOW-jq-version.txt"
 ```
 
 If the network check fails, the example stops before running the workload,
@@ -118,33 +115,33 @@ After collecting the result, delete the forked VM. Keep the commit for reuse,
 or delete it after all children and the source have been deleted:
 
 ```bash
-slicer vm delete "$FORKED_VM"
-slicer vm commit delete "$COMMIT" # Only when the cached disk is no longer needed.
+dicer vm delete "$FORKED_VM"
+dicer vm commit delete "$COMMIT" # Only when the cached disk is no longer needed.
 ```
 
 To create a fresh offline VM, use the selected host group without a commit:
 
 ```bash
-slicer vm add "$GROUP" --name "offline-$(date +%Y%m%d-%H%M%S)" \
+dicer vm add "$GROUP" --name "offline-$(date +%Y%m%d-%H%M%S)" \
   --tag workflow=offline --network none --wait
 ```
 
 ## What remains available
 
 Shell, exec, background exec, file copy, health, agent readiness, userdata
-wait, shutdown, and relaunch remain available through Slicer's vsock
+wait, shutdown, and relaunch remain available through DicerVM's vsock
 management path. Forwarding to guest loopback services also works without
 a guest IP or SSH connection.
 
-On Linux, offline boots skip DNS/DHCP configuration and guest GitHub SSH-key
+Offline boots skip DNS/DHCP configuration and guest GitHub SSH-key
 downloads; supply keys directly if needed. `vm top` is unavailable because
-`slicer-vmmeter` is masked for that boot. The mask does not carry into an
+`dicer-vmmeter` is masked for that boot. The mask does not carry into an
 online cold fork.
 
-The guest cannot reach the internet, the host's network services, or Slicer
+The guest cannot reach the internet, the host's network services, or DicerVM
 Proxy. Install packages and download dependencies, container images, and
 other required inputs while preparing the online source VM, or copy files via
-`slicer vm cp`. Userdata and workloads must work offline; a script that runs
+`dicer vm cp`. Userdata and workloads must work offline; a script that runs
 `apt-get`, downloads a toolchain, or calls a remote model API cannot rely on
 network access. Do not configure a proxy client as an offline connectivity fix.
 

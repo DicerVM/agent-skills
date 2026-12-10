@@ -1,64 +1,47 @@
 # Base Images, Custom Images, and Userdata
 
-## Published base images
+## Published base image
 
-Choose an image that matches both the daemon's hypervisor and the host
-architecture. The published images currently documented by Slicer are:
+DicerVM publishes one base image:
 
-| Operating system | Hypervisor | Architecture | Image | Default user |
-|---|---|---|---|---|
-| Ubuntu 22.04 | Firecracker | x86_64 | `ghcr.io/openfaasltd/slicer-systemd:5.10.240-x86_64-latest` | `ubuntu` |
-| Ubuntu 22.04 | Firecracker | x86_64 | `ghcr.io/openfaasltd/slicer-systemd:6.1.90-x86_64-latest` | `ubuntu` |
-| Ubuntu 22.04 | Firecracker | arm64 | `ghcr.io/openfaasltd/slicer-systemd-arm64:6.1.90-aarch64-latest` | `ubuntu` |
-| Ubuntu 22.04 | QEMU | x86_64 | `ghcr.io/openfaasltd/slicer-systemd-ch:6.1.90-x86_64-latest` | `ubuntu` |
-| Ubuntu 24.04 | Firecracker | x86_64 | `ghcr.io/openfaasltd/slicer-systemd-2404:5.10.240-x86_64-latest` | `ubuntu` |
-| Rocky Linux 9 | Firecracker | x86_64 | `ghcr.io/openfaasltd/slicer-systemd-rocky9:5.10.240-x86_64-latest` | `slicer` |
-| Arch Linux | Firecracker | x86_64 | `ghcr.io/openfaasltd/slicer-systemd-archlinux:6.1.90-x86_64-latest` | `slicer` |
+| Operating system | Architecture | Image | Default user |
+|---|---|---|---|
+| Ubuntu 24.04 (systemd, kernel 6.1, python3) | x86_64 | `ghcr.io/dicervm/dicer-systemd:6.1-x86_64-latest` | `ubuntu` |
+| Ubuntu 24.04 (systemd, kernel 6.1, python3) | arm64 | `ghcr.io/dicervm/dicer-systemd:6.1-aarch64-latest` | `ubuntu` |
 
-Source of truth: <https://docs.slicervm.com/reference/images/>. Check it before
-choosing an image when exact availability matters, because image tags and the
-compatibility matrix can change.
+The image contains the root filesystem, the `dicer-agent` service, and the
+kernel at `/boot/vmlinux`. DicerVM unpacks it into a containerd devmapper
+snapshot and boots it with Firecracker. The `ubuntu` user (uid 1000) has
+passwordless sudo; the root account is locked. Source of truth:
+`images/README.md` in <https://github.com/DicerVM/dicervm>.
 
-The image belongs to the **daemon configuration**, not an individual VM. Select
-it while generating the configuration:
-
-```bash
-# Rocky Linux 9 on Firecracker/x86_64
-slicer new rocky9 \
-  --image ghcr.io/openfaasltd/slicer-systemd-rocky9:5.10.240-x86_64-latest \
-  > slicer.yaml
-
-# Start the daemon, then launch VMs from that host group.
-sudo -E slicer up ./slicer.yaml
-slicer vm add rocky9
-```
-
-Or set `config.image` in an existing configuration before starting or restarting
-the daemon:
+The image belongs to the **daemon configuration**, not an individual VM. Set
+the top-level `config.image`, or a host group's own `image` to override it for
+that group, before starting or restarting the daemon:
 
 ```yaml
 config:
   host_groups:
-    - name: rocky9
+    - name: sbox
       # other host-group settings
-  image: ghcr.io/openfaasltd/slicer-systemd-rocky9:5.10.240-x86_64-latest
+  image: ghcr.io/dicervm/dicer-systemd:6.1-x86_64-latest
 ```
 
-Do not pass `--image` to `slicer vm add`; that command creates a VM through an
-already configured daemon. Since `config.image` is daemon-wide, use separate
-daemon configurations when different base images must be available at the same
-time. Use the image's default account when paths or SSH commands name the user
-explicitly (`ubuntu` on Ubuntu; `slicer` on Rocky Linux and Arch), and use the
-distribution's package manager (`apt`, `dnf`, or `pacman`) in userdata and
-provisioning commands.
+Or select it while generating the configuration:
 
-The older minimal Ubuntu image may still be accepted by some Slicer releases,
-but it is not listed in the current published-image reference. Verify it against
-the installed release before relying on it:
+```bash
+dicer new sbox \
+  --image ghcr.io/dicervm/dicer-systemd:6.1-x86_64-latest \
+  > dicer.yaml
 
-```text
-ghcr.io/openfaasltd/slicer-systemd-min:6.1.90-x86_64-latest
+# Start the daemon, then launch VMs from that host group.
+sudo dicer up ./dicer.yaml
+dicer vm add sbox
 ```
+
+Do not pass `--image` to `dicer vm add`; that command creates a VM through an
+already configured daemon. Use `apt` in userdata and provisioning commands,
+and `ubuntu` when paths or SSH commands name the user explicitly.
 
 ## Building a custom image
 
@@ -69,15 +52,15 @@ ghcr.io/openfaasltd/slicer-systemd-min:6.1.90-x86_64-latest
 
 ```bash
 # 1. Start a VM, customise it
-VM_NAME=$(slicer vm add demo | awk '/Hostname:/ {print $2; exit}')
-slicer vm ready "$VM_NAME"
-slicer vm exec "$VM_NAME" -- "sudo apt update && sudo apt install -y docker.io nginx golang"
+VM_NAME=$(dicer vm add demo | awk '/Hostname:/ {print $2; exit}')
+dicer vm ready "$VM_NAME"
+dicer vm exec "$VM_NAME" -- "sudo apt update && sudo apt install -y docker.io nginx golang"
 
 # 2. Export the disk
-slicer disk export "$VM_NAME" --output my-custom-image.img
+dicer disk export "$VM_NAME" --output my-custom-image.img
 
 # 3. Use it in a daemon config
-slicer new mygroup --image ghcr.io/myorg/my-custom-image:latest > config.yaml
+dicer new mygroup --image ghcr.io/myorg/my-custom-image:latest > dicer.yaml
 # Or set config.image in existing YAML
 ```
 
@@ -93,28 +76,28 @@ config:
 
 ## Userdata (cloud-init style bootstrap)
 
-Slicer supports userdata scripts — shell scripts that run once on first boot (similar to cloud-init). The script runs as root and is guarded by `/etc/slicer/userdata-ran` so it only executes once per disk.
+DicerVM supports userdata scripts — shell scripts that run once on first boot (similar to cloud-init). The script runs as root and is guarded by a marker under `/var/lib/dicer-agent` in the guest, so it only executes once per VM.
 
 Guideline: keep `userdata` strictly non-interactive and non-blocking.
 - Scope: package install, user setup, and system configuration only.
 - Avoid any long-running or interactive commands.
-- Never use `kubectl port-forward`, `slicer vm forward`, background process launch, or shell interactivity in `userdata`.
+- Never use `kubectl port-forward`, `dicer vm forward`, background process launch, or shell interactivity in `userdata`.
 
 ```bash
 # Inline
-slicer vm add demo --userdata '#!/bin/bash
+dicer vm add demo --userdata '#!/bin/bash
 apt-get update && apt-get install -y docker.io
 systemctl enable docker'
 
 # From file
-slicer vm add demo --userdata-file ./setup.sh
+dicer vm add demo --userdata-file ./setup.sh
 
-# In slicer new
-slicer new demo --userdata-file ./setup.sh > config.yaml
+# In dicer new
+dicer new demo --userdata-file ./setup.sh > dicer.yaml
 ```
 
 Wait for userdata to finish before running commands:
 
 ```bash
-slicer vm ready demo-1 --userdata --timeout 5m
+dicer vm ready demo-1 --userdata --timeout 5m
 ```

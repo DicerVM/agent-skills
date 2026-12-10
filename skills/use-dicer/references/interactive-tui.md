@@ -1,6 +1,6 @@
 # Driving Interactive TUIs and Agents
 
-`slicer vm exec` is one-shot and has no TTY, so it cannot run an interactive
+`dicer vm exec` is one-shot and has no TTY, so it cannot run an interactive
 program (a coding agent like OpenCode/Claude Code, a REPL, an installer)
 directly. The fix is tmux: give the program a terminal owned by a tmux server,
 then type into it with `send-keys` and read it back with `capture-pane`.
@@ -12,24 +12,24 @@ either end, and the session survives between calls.
 ## Pattern A — tmux inside the guest, driven by `vm exec` (preferred)
 
 ```bash
-VM_NAME=$(slicer vm add sbox --tag workflow=tui-probe | awk '/Hostname:/ {print $2; exit}')
-slicer vm ready "$VM_NAME"
+VM_NAME=$(dicer vm add sbox --tag workflow=tui-probe | awk '/Hostname:/ {print $2; exit}')
+dicer vm ready "$VM_NAME"
 
 # 1. Start a tmux server + session inside the VM (tmux daemonises itself,
 #    so plain exec is fine; bg exec works too)
-slicer vm exec "$VM_NAME" -- 'tmux new-session -d -s agent -x 220 -y 50'
+dicer vm exec "$VM_NAME" -- 'tmux new-session -d -s agent -x 220 -y 50'
 
 # 2. Launch the TUI inside that session
-slicer vm exec "$VM_NAME" -- "tmux send-keys -t agent 'cd ~/work && opencode' Enter"
+dicer vm exec "$VM_NAME" -- "tmux send-keys -t agent 'cd ~/work && opencode' Enter"
 
 # 3. Wait for the TUI to draw, then send it work
-slicer vm exec "$VM_NAME" -- 'tmux capture-pane -t agent -p' | grep -q 'Ask anything' \
+dicer vm exec "$VM_NAME" -- 'tmux capture-pane -t agent -p' | grep -q 'Ask anything' \
   || sleep 5
-slicer vm exec "$VM_NAME" -- "tmux send-keys -t agent 'Fix the failing test in pkg/api' Enter"
+dicer vm exec "$VM_NAME" -- "tmux send-keys -t agent 'Fix the failing test in pkg/api' Enter"
 
 # 4. Loop capture-pane to observe progress — this is your assertion surface
-slicer vm exec "$VM_NAME" -- 'tmux capture-pane -t agent -p'
-slicer vm exec "$VM_NAME" -- 'tmux capture-pane -t agent -p -S -200'   # with scrollback
+dicer vm exec "$VM_NAME" -- 'tmux capture-pane -t agent -p'
+dicer vm exec "$VM_NAME" -- 'tmux capture-pane -t agent -p -S -200'   # with scrollback
 ```
 
 Every step is a stateless exec round-trip, so this scales to driving many VMs
@@ -43,7 +43,7 @@ inside a **host** tmux pane and puppeteer the pane:
 
 ```bash
 tmux new-session -d -s probe -x 220 -y 50
-tmux send-keys -t probe 'slicer vm shell VM_NAME' Enter
+tmux send-keys -t probe 'dicer vm shell VM_NAME' Enter
 sleep 3   # login banner
 tmux send-keys -t probe 'cd ~/work && opencode' Enter
 tmux send-keys -t probe 'Fix the failing test in pkg/api' Enter
@@ -65,7 +65,7 @@ host pane (Pattern B).
   sending the task — sending too early types into the shell instead.
 - **Relax the agent's permission gates before unattended runs** — permission
   prompts stall the session with nobody there to approve them. Inside a
-  disposable Slicer VM the VM itself is the guardrail, so auto-approve is
+  disposable DicerVM VM the VM itself is the guardrail, so auto-approve is
   reasonable: `claude --dangerously-skip-permissions`, or for OpenCode use
   `opencode --auto` (auto-approves each prompt; verified wired identically
   to the hidden `--dangerously-skip-permissions`/`--yolo` flags in
@@ -87,7 +87,7 @@ host pane (Pattern B).
   named: `tmux send-keys -t agent C-c`, `Escape`, `Up`.
 - **Do not create multi-line files through `send-keys` or an interactive
   heredoc.** Create the complete script/configuration locally and copy it with
-  `slicer vm cp`, then validate it inside the VM. Sending only
+  `dicer vm cp`, then validate it inside the VM. Sending only
   `cat > file <<'EOF'` leaves Bash at its `>` continuation prompt if the body
   or terminator is delayed, truncated, or lands in the wrong pane. If that has
   happened, send `C-c`, confirm the normal prompt has returned, and switch to

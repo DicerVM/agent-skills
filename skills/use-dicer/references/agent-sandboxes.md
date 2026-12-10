@@ -1,18 +1,18 @@
 # Agent Sandbox Reference
 
-Slicer has built-in commands to launch coding agents inside isolated microVMs. Each command creates a VM, installs the agent and its credentials, and — depending on the argument or flags — optionally syncs a workspace or git worktree and attaches a session.
+DicerVM has built-in commands to launch coding agents inside isolated microVMs. Each command creates a VM, installs the agent and its credentials, and — depending on the argument or flags — optionally syncs a workspace or git worktree and attaches a session.
 
 ## Commands
 
 | Command | Agent | Tags |
 |---------|-------|------|
-| `slicer amp [path\|vm]` | Amp | `agent`, `amp` |
-| `slicer claude [path\|vm]` | Claude Code | `agent`, `claude` |
-| `slicer codex [path\|vm]` | Codex | `agent`, `codex` |
-| `slicer copilot [path\|vm]` | GitHub Copilot CLI | `agent`, `copilot` |
-| `slicer opencode [path\|vm]` | OpenCode | `agent`, `opencode` |
-| `slicer pi [path\|vm]` | Pi | `agent`, `pi` |
-| `slicer workspace [path\|vm]` | None (clean shell) | `workspace` |
+| `dicer amp [path\|vm]` | Amp | `agent`, `amp` |
+| `dicer claude [path\|vm]` | Claude Code | `agent`, `claude` |
+| `dicer codex [path\|vm]` | Codex | `agent`, `codex` |
+| `dicer copilot [path\|vm]` | GitHub Copilot CLI | `agent`, `copilot` |
+| `dicer opencode [path\|vm]` | OpenCode | `agent`, `opencode` |
+| `dicer pi [path\|vm]` | Pi | `agent`, `pi` |
+| `dicer workspace [path\|vm]` | None (clean shell) | `workspace` |
 
 ## Ways to run
 
@@ -21,12 +21,12 @@ The optional positional argument selects the base mode:
 | Argument | Mode | Behaviour |
 |----------|------|-----------|
 | *(none)* | provision-only | Create VM, sync git identity, copy credentials, install the agent — then stop. No workspace copy, no attach. Mainly for advanced/manual flows. |
-| a local directory | workspace | As above, then copy the directory in (honours `.slicerignore`) and attach a session. |
+| a local directory | workspace | As above, then copy the directory in (honours `.dicerignore`) and attach a session. |
 | anything else | reattach | Treat as an existing canonical hostname or friendly name; wait for the agent and reattach. |
 
-For git repositories, prefer `--worktree` / `--wt` instead of creating a provision-only sandbox and then running `slicer wt push`. Worktree mode provisions the VM, pushes a self-contained `.git`, installs the agent into that path, and attaches in one command.
+For git repositories, prefer `--worktree` / `--wt` instead of creating a provision-only sandbox and then running `dicer wt push`. Worktree mode provisions the VM, pushes a self-contained `.git`, installs the agent into that path, and attaches in one command.
 
-**Provision-only** (`slicer codex` with no argument) is the clean-VM mode. It does **not** copy the current directory — pass `.` explicitly for a workspace copy, or use `--worktree .` for a git repo.
+**Provision-only** (`dicer codex` with no argument) is the clean-VM mode. It does **not** copy the current directory — pass `.` explicitly for a workspace copy, or use `--worktree .` for a git repo.
 
 ## What happens on launch
 
@@ -50,7 +50,7 @@ For git repositories, prefer `--worktree` / `--wt` instead of creating a provisi
 | Mode | Description |
 |------|-------------|
 | `none` (default) | Direct exec, no tmux |
-| `local` | tmux on the host, two panes connecting to the VM via `slicer vm shell` |
+| `local` | tmux on the host, two panes connecting to the VM via `dicer vm shell` |
 | `remote` | tmux inside the VM, attached via `vm shell` |
 
 ## Reattach to an existing VM
@@ -58,22 +58,22 @@ For git repositories, prefer `--worktree` / `--wt` instead of creating a provisi
 Pass the canonical hostname or friendly name instead of a path:
 
 ```bash
-slicer amp amp-1
-slicer claude claude-1
-slicer codex codex-1
-slicer copilot copilot-1
-slicer opencode opencode-1
-slicer pi pi-1
-slicer workspace workspace-1
+dicer amp amp-1
+dicer claude claude-1
+dicer codex codex-1
+dicer copilot copilot-1
+dicer opencode opencode-1
+dicer pi pi-1
+dicer workspace workspace-1
 ```
 
 Assign a friendly name when creating a sandbox, then use it for reattach and
 other CLI commands:
 
 ```bash
-slicer opencode --name papermaking
-slicer opencode papermaking
-slicer shell papermaking
+dicer opencode --name papermaking
+dicer opencode papermaking
+dicer shell papermaking
 ```
 
 `--name` is creation-time CLI sugar for the immutable `name=papermaking` tag.
@@ -85,33 +85,32 @@ Do not combine it with `--tag name=...`. See
 For a git project, prefer **`--worktree` mode** over copying the directory directly — it gives the VM a working, self-contained `.git` and a clean way to get commits back.
 
 ```bash
-slicer codex --worktree .    # launch Codex with the current worktree
-slicer wt pull codex-1 .     # pull commits back — host branch fast-forwarded
+dicer codex --worktree .    # launch Codex with the current worktree
+dicer wt pull codex-1 .     # pull commits back — host branch fast-forwarded
 git push                     # push from the host under your own identity
 ```
 
 Creating a provision-only agent sandbox first and then pushing into it still works, but treat that as an advanced/manual path when you deliberately need to stage code separately.
 
-A plain copy of a git worktree breaks: its `.git` is a *file* holding an absolute host path, so every git command in the VM fails. `slicer wt` stages a sanitised `.git` instead. See the **`use-slicer-worktrees`** skill for the full `slicer wt push` / `pull` / `list` reference.
+A plain copy of a git worktree breaks: its `.git` is a *file* holding an absolute host path, so every git command in the VM fails. `dicer wt` stages a sanitised `.git` instead. See the **`use-dicer-worktrees`** skill for the full `dicer wt push` / `pull` / `list` reference.
 
 ## Cold-forked agent bases
 
 Cold forking can prepare compilers, linters, browsers, and agent binaries once,
-then fork one VM per task. It works with Firecracker host groups on Linux
-and the `sbox` host group in Slicer for Mac. Do not put reusable agent
+then fork one VM per task. It works with bridge and isolated host groups. Do not put reusable agent
 credentials, repository credentials, customer data, or untrusted code into the
 source VM before committing its disk. Every fork inherits those files.
 
 Prefer copying credentials and code into each forked VM after launch, or keep
-credentials on the host and use Slicer Proxy for narrowly scoped access. See
+credentials on the host and use DicerVM Proxy for narrowly scoped access. See
 [cold-forking.md](cold-forking.md) for the steps to cache a disk commit and fork a VM.
 
-## .slicerignore
+## .dicerignore
 
 Place at workspace root. Same syntax as `.gitignore`. Controls what gets copied into the VM in workspace mode.
 
 ```
-# Example .slicerignore
+# Example .dicerignore
 node_modules/
 .git/
 dist/

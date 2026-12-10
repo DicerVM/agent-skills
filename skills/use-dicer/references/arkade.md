@@ -2,15 +2,14 @@
 
 `arkade get` downloads CLI binaries from their release pages — one command,
 checksum-verified, no package manager, no source builds. It is the preferred
-way to install supported third-party CLI tooling on Slicer VMs and hosts.
+way to install supported third-party CLI tooling on DicerVM VMs and hosts.
 
-This does **not** include Slicer itself. Never run `arkade get slicer`: use the
-[official Slicer installer](https://docs.slicervm.com/getting-started/install/)
-for a fresh installation and `sudo slicer update` for an existing one. For a
-side-by-side test, use `slicer update --version VERSION --path DIR`.
+This does **not** include DicerVM itself. Never run `arkade get dicer`:
+DicerVM is built from source (see "Install DicerVM itself" in the main
+`use-dicer` skill).
 
-On **Slicer VMs, `arkade` is preinstalled** — use it directly. On other
-machines, install arkade first:
+The `dicer-systemd` image does **not** ship `arkade`. Install it first, in the
+VM or on the host:
 
 ```bash
 curl -SLs https://get.arkade.dev | bash
@@ -21,8 +20,8 @@ the session (`export PATH=$PATH:~/.arkade/bin`).
 
 ## Golden rules
 
-- **Do not use arkade to install or update Slicer itself.** Use Slicer's own
-  installer or `slicer update`; `arkade get slicer` is not a valid command.
+- **Do not use arkade to install or update DicerVM itself.** Build it from
+  source; `arkade get dicer` is not a valid command.
 - **Get all the tools you need in ONE `arkade get` call.** `arkade get`
   accepts multiple tool names and downloads them **in parallel** (default
   4 at a time). `arkade get k3sup && arkade get kubectl` is the classic

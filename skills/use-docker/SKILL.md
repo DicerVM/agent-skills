@@ -1,6 +1,6 @@
 ---
 name: use-docker
-description: Install and use a current Docker Engine release on Ubuntu, Debian, and Slicer VMs with Docker's official installer, non-root group access, systemd, Compose, image builds, and container runs. Use when asked to install Docker, prepare a Docker host or VM, build or run containers, use Docker Compose, or fix Docker daemon and socket access.
+description: Install and use a current Docker Engine release on Ubuntu, Debian, and DicerVM VMs with Docker's official installer, non-root group access, systemd, Compose, image builds, and container runs. Use when asked to install Docker, prepare a Docker host or VM, build or run containers, use Docker Compose, or fix Docker daemon and socket access.
 allowed-tools: Bash
 ---
 
@@ -19,7 +19,7 @@ repository and does not lag behind upstream releases.
   necessary.
 - Do not reinstall Docker when a suitable working installation already exists.
 
-## Install on Ubuntu, Debian, or a Slicer VM
+## Install on Ubuntu, Debian, or a DicerVM VM
 
 Run the official installer, add the standard `ubuntu` user to the Docker
 group, and ensure the daemon is enabled and running:
@@ -33,7 +33,7 @@ sudo systemctl enable --now docker
 Membership of the `docker` group grants root-equivalent access. Add only the
 intended trusted user.
 
-For a non-Slicer machine whose login user is not `ubuntu`, replace `ubuntu`
+For a non-DicerVM machine whose login user is not `ubuntu`, replace `ubuntu`
 with that non-root login name. Do not add `root` to the group.
 
 ## Use the new group membership

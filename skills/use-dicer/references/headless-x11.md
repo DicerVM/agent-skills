@@ -1,8 +1,8 @@
-# Headless X11 in Slicer
+# Headless X11 in DicerVM
 
 Run graphical applications, capture terminal output as video, or drive a
-display server in Slicer for Mac and Slicer for Linux without a physical
-monitor. Works identically on both platforms — the VM is the display host.
+display server in a DicerVM VM without a physical monitor. The VM is the
+display host.
 
 For the full agent-demo recording workflows, use the dedicated skills:
 
@@ -17,7 +17,7 @@ This reference covers the low-level primitives those skills build on.
 ## Minimal packages
 
 ```bash
-slicer vm exec "$VM_NAME" --uid 0 -- \
+dicer vm exec "$VM_NAME" --uid 0 -- \
   "DEBIAN_FRONTEND=noninteractive apt-get update && \
    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
      xvfb xterm fonts-dejavu-core"
@@ -29,14 +29,14 @@ Three packages: `xvfb` (virtual framebuffer), `xterm` (terminal client),
 For screen capture add `ffmpeg`:
 
 ```bash
-slicer vm exec "$VM_NAME" --uid 0 -- \
+dicer vm exec "$VM_NAME" --uid 0 -- \
   "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg"
 ```
 
 ## Starting Xvfb
 
 ```bash
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "Xvfb :99 -screen 0 1920x1080x24 -ac +extension GLX +render -noreset & \
    export DISPLAY=:99"
 ```
@@ -51,14 +51,14 @@ Flags:
 For a one-shot command, use `xvfb-run` instead:
 
 ```bash
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "xvfb-run xterm -e bash -c 'echo hello; sleep 5'"
 ```
 
 ## Running xterm
 
 ```bash
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "DISPLAY=:99 xterm -bg black -fg '#d4d4d4' -fa 'DejaVu Sans Mono' -fs 14 \
      -geometry 100x35 -e bash &"
 ```
@@ -78,7 +78,7 @@ installed.
 ## Capturing with ffmpeg
 
 ```bash
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "DISPLAY=:99 ffmpeg -f x11grab -video_size 1920x1080 -i :99.0 \
      -framerate 25 -c:v libx264 -preset fast -pix_fmt yuv420p \
      output.mp4"
@@ -87,7 +87,7 @@ slicer vm exec "$VM_NAME" -- \
 To capture for a fixed duration:
 
 ```bash
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "DISPLAY=:99 ffmpeg -f x11grab -video_size 1920x1080 -i :99.0 \
      -framerate 25 -t 60 -c:v libx264 -preset fast -pix_fmt yuv420p \
      output.mp4"
@@ -97,27 +97,27 @@ slicer vm exec "$VM_NAME" -- \
 
 ```bash
 # Start Xvfb
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "Xvfb :99 -screen 0 1280x720x24 -ac & \
    export DISPLAY=:99; sleep 1"
 
 # Launch xterm with a command
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "DISPLAY=:99 xterm -bg black -fg '#d4d4d4' -fa 'DejaVu Sans Mono' -fs 14 \
      -geometry 100x35 -e bash -c 'echo Recording started; sleep 30' & \
    sleep 2"
 
 # Capture
-slicer vm exec "$VM_NAME" -- \
+dicer vm exec "$VM_NAME" -- \
   "DISPLAY=:99 ffmpeg -f x11grab -video_size 1280x720 -i :99.0 \
      -framerate 25 -t 30 -c:v libx264 -preset fast -pix_fmt yuv420p \
      /tmp/recording.mp4"
 
 # Copy out
-slicer vm cp "$VM_NAME":/tmp/recording.mp4 ./recording.mp4
+dicer vm cp "$VM_NAME":/tmp/recording.mp4 ./recording.mp4
 
 # Cleanup
-slicer vm exec "$VM_NAME" -- "killall xterm Xvfb"
+dicer vm exec "$VM_NAME" -- "killall xterm Xvfb"
 ```
 
 ## Recording an interactive TUI (coding agent) demo — the clean way
@@ -131,7 +131,7 @@ Worked recipe (mirrors `docs/record-demo.sh` in the superterm repo):
    tools that address agents by session (e.g. superterm mail) work:
 
    ```bash
-   slicer vm exec "$VM_NAME" -- \
+   dicer vm exec "$VM_NAME" -- \
      "tmux new-session -d -s teacher -x 73 -y 41 && \
       tmux new-session -d -s student -x 72 -y 41"
    ```
@@ -143,7 +143,7 @@ Worked recipe (mirrors `docs/record-demo.sh` in the superterm repo):
    even snuck past config-based auto-allow):
 
    ```bash
-   slicer vm exec "$VM_NAME" -- \
+   dicer vm exec "$VM_NAME" -- \
      "tmux send-keys -t teacher 'opencode --auto' Enter; \
       tmux send-keys -t student 'opencode --auto' Enter"
    ```
@@ -195,13 +195,13 @@ fast -crf 20 -pix_fmt yuv420p out.mp4`.
   unreadable. `fonts-dejavu-core` must be installed in the VM.
 - **Even dimensions:** x264 refuses odd heights ("height not divisible by
   2"). Window may be 1902x1029; capture at 1902x1028, 1904x1028, etc.
-- **`setsid` + `</dev/null &`** inside `slicer vm bg exec` so the GUI/ffmpeg
+- **`setsid` + `</dev/null &`** inside `dicer vm bg exec` so the GUI/ffmpeg
   survives the client round-trip; do not also background with `& disown` then
   expect exec to return.
 - **`pkill tmux` kills every session on the server** — including unrelated
   long-lived demo sessions. Kill only what you mean
   (`tmux kill-session -t X`).
-- Small scripts and prompts should be staged locally and `slicer vm cp`'d in,
+- Small scripts and prompts should be staged locally and `dicer vm cp`'d in,
   rather than multi-line `send-keys` (see interactive-tui.md).
 ```
 

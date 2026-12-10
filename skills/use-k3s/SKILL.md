@@ -1,12 +1,12 @@
 ---
 name: use-k3s
-description: Install and verify a single-node K3s cluster on a local/Slicer VM with k3sup — no traefik, svclb LoadBalancer, kubeconfig merged into ~/.kube/config, nginx smoke test via 127.0.0.1. Use when asked to install k3s locally, get a working kubectl, or prove a cluster serves traffic.
+description: Install and verify a single-node K3s cluster on a local/DicerVM VM with k3sup — no traefik, svclb LoadBalancer, kubeconfig merged into ~/.kube/config, nginx smoke test via 127.0.0.1. Use when asked to install k3s locally, get a working kubectl, or prove a cluster serves traffic.
 allowed-tools: Bash
 ---
 
 # Use K3s — single-node local cluster with a working LoadBalancer
 
-Verified end-to-end on a Slicer VM (Ubuntu 22.04, k3s v1.36.3+k3s1,
+Verified end-to-end on an Ubuntu 22.04 microVM (k3s v1.36.3+k3s1,
 k3sup 0.13.12, 2026-08-15). This is the in-VM, single-node, no-ingress flow:
 kubectl works out of the box, no traefik, and a bare nginx pod is exposed as
 a LoadBalancer reachable at 127.0.0.1. For remote/HA flows (k3sup over SSH,
@@ -16,9 +16,10 @@ k3sup-pro), see the `use-k3sup` skill instead.
 
 - Install tools with `arkade` in **one call** — `arkade get k3sup kubectl`
   (multiple tools download in parallel). Do NOT chain `arkade get k3sup &&
-  arkade get kubectl`; that serialises the downloads. On Slicer VMs arkade
-  is preinstalled; binaries land in `~/.arkade/bin` (ensure it is on PATH).
-  See the `use-slicer` skill's `arkade.md` reference for the full pattern.
+  arkade get kubectl`; that serialises the downloads. The `dicer-systemd`
+  image does not ship arkade, so install it first (`curl -SLs
+  https://get.arkade.dev | sudo bash`); binaries land in `~/.arkade/bin` (ensure it is on PATH).
+  See the `use-dicer` skill's `arkade.md` reference for the full pattern.
 - Disable **only** traefik: `--k3s-extra-args '--disable traefik'`. Do NOT
   use `--no-extras` — it disables **both** traefik and servicelb (svclb), and
   svclb is what makes `--type=LoadBalancer` work.
@@ -37,7 +38,8 @@ k3sup-pro), see the `use-k3sup` skill instead.
 ## The verified sequence
 
 ```bash
-# 1. Tools (arkade is preinstalled on Slicer VMs) — one call, parallel
+# 1. Tools: install arkade (not in the dicer-systemd image), then one call, parallel
+command -v arkade >/dev/null || curl -SLs https://get.arkade.dev | sudo bash
 export PATH=$PATH:~/.arkade/bin
 arkade get k3sup kubectl
 
@@ -93,7 +95,7 @@ curl -s http://127.0.0.1:80/ | head -3                          # nginx welcome 
 ```
 
 The LoadBalancer EXTERNAL-IP is the node's own IP (e.g. 172.16.0.2 on a
-Slicer bridge VM); svclb binds all interfaces including loopback, so
+DicerVM bridge VM); svclb binds all interfaces including loopback, so
 `http://127.0.0.1:80/` is the simplest proof from inside the VM.
 
 ## Cleanup (when the VM is disposable)

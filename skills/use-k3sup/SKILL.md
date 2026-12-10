@@ -1,16 +1,16 @@
 ---
 name: use-k3sup
-description: Provision K3s clusters with k3sup and k3sup-pro on local, Slicer, and remote VMs.
+description: Provision K3s clusters with k3sup and k3sup-pro on local, DicerVM, and remote VMs.
 allowed-tools: Bash
 ---
 
-# Use K3sup with Slicer VMs
+# Use K3sup with DicerVM VMs
 
 Use this skill when the user asks for:
 - install Kubernetes
 - install k3s / create k3s cluster
 - run k3sup or k3sup-pro
-- provision single-node K3s or HA k3s with multiple slicer VMs
+- provision single-node K3s or HA k3s with multiple dicer VMs
 
 For the single-node **local** in-VM flow (no traefik, svclb LoadBalancer,
 kubeconfig merged into `~/.kube/config`, nginx smoke test via 127.0.0.1),
@@ -20,16 +20,15 @@ remote (SSH) and HA (k3sup-pro) flows.
 
 ## Golden rules for agent behavior
 
-- Prefer native Slicer commands (`slicer vm exec`, `slicer vm shell`, `slicer vm cp`) over SSH when the VM is local.
-- For long or interactive terminal workflows, use `slicer vm shell` once and keep state there.
+- Prefer native DicerVM commands (`dicer vm exec`, `dicer vm shell`, `dicer vm cp`) over SSH when the VM is local.
+- For long or interactive terminal workflows, use `dicer vm shell` once and keep state there.
 - Never run cluster bootstrap logic in userdata that blocks (cluster install/ready/token/join/proxy/port-forward). Use userdata for base package installs only.
-- For slicer VM workflows, prefer the normal default user shell (implicit UID) and run privileged commands with passwordless `sudo`; do not default to root shells (`--uid 0`) unless explicitly requested.
-- For single-node local installs on a slicer VM: prefer `k3sup install --local` from that VM.
+- For dicer VM workflows, prefer the normal default user shell (implicit UID) and run privileged commands with passwordless `sudo`; do not default to root shells (`--uid 0`) unless explicitly requested.
+- For single-node local installs on a dicer VM: prefer `k3sup install --local` from that VM.
 - For any remote install (`--host` / `--ip`), always make SSH identity explicit (`--ssh-key`) and run from your current host.
 - For `k3sup-pro`, run from a host with SSH access to the target VMs, not inside the target VM.
-- For API-launched slicer VMs that need SSH, pass identity at launch with `--ssh-key` using a raw public key string (from `$(cat ~/.ssh/id_ed25519.pub)`), or use `--import-user` to import keys by GitHub username.
-- On slicer-mac, do not target or reuse `slicer-1` unless the user explicitly requests it.
-- On slicer-mac, any new API-launched VM must be created in the `sbox` host group (for example, `slicer vm add sbox ...`).
+- For API-launched dicer VMs that need SSH, pass identity at launch with `--ssh-key` using a raw public key string (from `$(cat ~/.ssh/id_ed25519.pub)`), or use `--import-user` to import keys by GitHub username.
+- Do not target or reuse pre-existing VMs unless the user explicitly requests it. Launch new VMs into an explicit host group (for example, `dicer vm add sbox ...`).
 
 ### Tool installation strategy (preferred)
 
@@ -44,16 +43,13 @@ curl -SLs https://get.arkade.dev | sudo bash
 arkade get k3sup kubectl
 ```
 
-- On Slicer VMs, `arkade` is preinstalled by default, so use it directly:
-
-```bash
-arkade get k3sup kubectl
-```
+- The `dicer-systemd` image does not ship `arkade`; install it in the VM
+  with the installer above (`sudo bash` variant) before `arkade get`.
 
 - Get **all** the tools a task needs in a **single** `arkade get` call (it
   downloads in parallel, and supports `tool@version` pinning). Chaining
   `arkade get x && arkade get y` serialises the downloads for no reason.
-  See the `use-slicer` skill's `arkade.md` reference for the full pattern and flags.
+  See the `use-dicer` skill's `arkade.md` reference for the full pattern and flags.
 - If `k3sup` or `kubectl` is not present, install them from `arkade` rather than downloading release archives manually.
 - For HA cluster operations with `k3sup-pro`, start by installing `k3sup-pro` with `k3sup get pro` from the control host (not from target nodes).
 
@@ -90,7 +86,7 @@ k3sup get pro
 - default install path: `/usr/local/bin/`
 - flags: `--path`, `--version`, `--help`
 
-Important: `k3sup-pro` is typically used from your workstation or control host over SSH to slicer-hosted VMs.
+Important: `k3sup-pro` is typically used from your workstation or control host over SSH to dicer-hosted VMs.
 
 ## Key flags: `k3sup`
 
@@ -297,7 +293,7 @@ If `apply` still reports `handshake failed: unable to authenticate [none publick
 
 ## Recommended workflows
 
-Single-node on a Slicer VM (in-VM path)
+Single-node on a DicerVM VM (in-VM path)
 
 1. Create or reuse a workflow-tagged VM and inject any required SSH key if needed.
 2. Inside the VM shell or exec:
@@ -313,7 +309,7 @@ Remote VM using SSH from host
 1. Ensure VM has SSH key in place at launch time:
 
 ```bash
-slicer vm add sbox --tag workflow=k3s \
+dicer vm add sbox --tag workflow=k3s \
   --ssh-key "$(cat ~/.ssh/id_ed25519.pub)"
 ```
 
@@ -347,10 +343,10 @@ k3sup-pro get-config plan.yaml --user ubuntu --ssh-key ~/.ssh/id_ed25519
 k3sup-pro ready --kubeconfig ./kubeconfig
 ```
 
-On slicer-mac, if `k3sup-pro` is needed and only one VM is available, use a single-entry devices file derived from `slicer vm list --json`:
+If `k3sup-pro` is needed and only one VM is available, use a single-entry devices file derived from `dicer vm list --json`:
 
 ```bash
-slicer vm list --json | jq 'map({hostname, ip})' > devices.json
+dicer vm list --json | jq 'map({hostname, ip})' > devices.json
 k3sup get pro
 k3sup-pro plan devices.json --servers 1 --user ubuntu --ssh-key ~/.ssh/id_ed25519 > plan.yaml
 k3sup-pro apply plan.yaml

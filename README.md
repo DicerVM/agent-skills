@@ -1,139 +1,51 @@
-# Slicer Agent Skills
+# DicerVM Agent Skills
 
-[Agent Skills](https://agentskills.io/) for [Slicer](https://slicervm.com) —
-instant Linux microVMs on Linux and macOS.
+[Agent Skills](https://agentskills.io/) that teach coding agents to use
+[DicerVM](https://github.com/DicerVM/dicervm), which runs Firecracker
+microVMs on Linux. The skills use the `dicer` CLI.
 
-Teach your AI coding agent how to launch, manage, and work with Slicer microVMs for sandboxed builds, E2E tests, Docker workflows, CI, and isolated dev environments.
+This repository is a fork of
+[slicervm/agent-skills](https://github.com/slicervm/agent-skills), adapted
+for DicerVM.
 
-## Available Skills
-
-### use-slicer
-
-`skills/use-slicer`
-
-Comprehensive skill covering the full Slicer workflow — connecting to daemons
-(macOS, Linux, hosted box), creating and naming VMs, managing mutable tags,
-declarative project workspaces with `slicer workspace`, cold forking prepared
-VMs, running commands, copying files, port forwarding, agent sandboxes, and more.
-
-Works from macOS (via slicer-mac) and Linux hosts.
-
-### use-slicer-worktrees
-
-`skills/use-slicer-worktrees`
-
-Move a git worktree or repository into a Slicer microVM with a working, self-contained `.git`. Prefer agent `--worktree` mode for coding sandboxes; use `slicer wt push` / `pull` / `list` for lower-level VM flows. Pull commits back onto your host branch when the VM work is done.
-
-### use-slicer-proxy
-
-`skills/use-slicer-proxy`
-
-Filter, audit, and inject secrets into HTTP(S) egress from Slicer microVMs with Slicer Proxy. Covers default-deny allow rules (host / path / method / port / TTL), credential injection (Bearer, Basic, and OAuth for Claude/Codex/Copilot/xAI), audit mode for path discovery, and TCP passthrough — on both Linux and macOS.
-
-### use-docker
-
-`skills/use-docker`
-
-Install a current Docker Engine release on Ubuntu, Debian, or a Slicer VM with
-Docker's official installer, configure non-root access for the `ubuntu` user,
-and use Docker, Compose, builds, and container runs. Avoids lagging
-distribution-packaged Docker versions.
-
-### use-s3-rustfs
-
-`skills/use-s3-rustfs`
-
-Install and run [RustFS](https://rustfs.com) (S3-compatible object storage in Rust) inside a Slicer VM, and talk to it from boto3, aws-cli, or `mc`. Covers the non-interactive installer invocation, default credentials/ports, and common client pitfalls (path-style vs virtual-host, SigV4 region quirks).
-
-### use-k3sup
-
-`skills/use-k3sup`
-
-Single-node and HA K3s provisioning with `k3sup` / `k3sup-pro`, using either:
-- local in-VM install (`k3sup install --local`)
-- remote install from your machine (`--host` / `--user`, typically `ubuntu`)
-- Slicer VM flows and SSH setup for API-launched guests
-
-## Installation
-
-### npx (recommended — works with 40+ agents)
+## Install in Claude Code
 
 ```bash
-npx skills add slicervm/agent-skills
+/plugin marketplace add DicerVM/agent-skills
+/plugin install use-dicer@dicer
+/plugin install use-dicer-worktrees@dicer
+/plugin install use-dicer-proxy@dicer
+/plugin install use-docker@dicer
+/plugin install use-s3-rustfs@dicer
+/plugin install use-k3sup@dicer
 ```
 
-This installs the skills into whichever AI coding agents you have (Claude Code, Amp, Cursor, Codex, Gemini CLI, etc.).
+Install only the plugins you need. `use-dicer-worktrees`, `use-dicer-proxy`
+and `use-s3-rustfs` assume `use-dicer` is also installed. Claude Code
+exposes plugin skills under their plugin namespace, for example
+`/use-dicer:use-dicer`.
 
-### Claude Code Plugin
+The skills that are not published as plugins can be copied into an agent's
+skills directory, for example:
 
 ```bash
-/plugin marketplace add slicervm/agent-skills
-/plugin install use-slicer@slicer
-/plugin install use-slicer-worktrees@slicer
-/plugin install use-slicer-proxy@slicer
-/plugin install use-docker@slicer
-/plugin install use-s3-rustfs@slicer
-/plugin install use-k3sup@slicer
+git clone https://github.com/DicerVM/agent-skills.git
+cp -r agent-skills/skills/use-k3s .claude/skills/
 ```
 
-Install only the plugin skills you need; `use-s3-rustfs`, `use-slicer-worktrees`, and `use-slicer-proxy` all assume `use-slicer` is also installed.
-Claude Code exposes plugin skills under their plugin namespace, for example `/use-slicer:use-slicer`.
+## Skills
 
-### Manual
-
-Clone and copy the skill into your agent's skills directory:
-
-```bash
-git clone https://github.com/slicervm/agent-skills.git
-cp -r agent-skills/skills/use-slicer .claude/skills/   # Claude Code
-cp -r agent-skills/skills/use-slicer .agents/skills/    # Amp / Codex
-cp -r agent-skills/skills/use-slicer .cursor/skills/    # Cursor
-```
-
-## Example Prompts
-
-```
-Launch a Slicer VM and run my test suite inside it
-```
-
-```
-Forward Docker from my Slicer VM so I can build containers locally
-```
-
-```
-Set up a k3s cluster in a Slicer VM
-```
-
-```
-Copy my project into a VM, build it, and bring back the binary
-```
-
-```
-Launch a Codex sandbox with my git worktree
-```
-
-```
-Lock down a VM's egress so it can only reach the npm registry
-```
-
-```
-Save a disk commit of my VM so I can start a fresh VM for each job
-```
-
-## What is Slicer?
-
-Slicer turns a Linux host into a private microVM cloud. VMs boot in 1–3 seconds with full systemd, internet access, and SSH. It targets:
-
-- Sandboxed code execution and CI runners
-- Preview environments and AI agent sandboxes
-- Docker/container workflows with port forwarding
-- Kubernetes (k3s) clusters for testing
-- GPU/PCI passthrough workloads
-
-**Website**: [slicervm.com](https://slicervm.com)
-**Docs**: [docs.slicervm.com](https://docs.slicervm.com)
-**Go SDK**: [github.com/slicervm/sdk](https://github.com/slicervm/sdk)
+- `use-dicer`: launch, name, tag and manage DicerVM microVMs; run commands, copy files, forward ports, project workspaces, cold forks, agent sandboxes and daemon setup.
+- `use-dicer-worktrees`: move a git worktree or repository into a VM with a self-contained `.git` and pull commits back.
+- `use-dicer-proxy`: filter, audit and inject secrets into HTTP(S) egress from VMs with the DicerVM proxy.
+- `use-docker`: install Docker Engine on Ubuntu, Debian or a DicerVM VM with Docker's official installer.
+- `use-s3-rustfs`: run RustFS, an S3-compatible object store, in a VM and use it from boto3, aws-cli or mc.
+- `use-k3sup`: provision single-node and HA K3s clusters with k3sup and k3sup-pro.
+- `use-k3s`: install a single-node K3s cluster in a VM with k3sup and verify it with a LoadBalancer smoke test.
+- `install-openfaas-standard`: install OpenFaaS Standard on single-node K3s and test a Python function.
+- `use-xvfb-terminal-recording`: record a terminal or TUI session in a VM as video with Xvfb, xterm and ffmpeg.
+- `use-dual-terminal-race`: record two coding agents in two VMs side by side on a host Xvfb display.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

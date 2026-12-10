@@ -1,6 +1,6 @@
 ---
 name: use-xvfb-terminal-recording
-description: Record a terminal or TUI (coding agent) demo as a real, watchable video using Xvfb + xterm + ffmpeg x11grab inside a Slicer VM. Use when asked to record a terminal demo, capture an agent run as video, produce a screen recording of a CLI session, or trim/deliver such a recording.
+description: Record a terminal or TUI (coding agent) demo as a real, watchable video using Xvfb + xterm + ffmpeg x11grab inside a DicerVM VM. Use when asked to record a terminal demo, capture an agent run as video, produce a screen recording of a CLI session, or trim/deliver such a recording.
 allowed-tools: Bash
 ---
 
@@ -13,7 +13,7 @@ capture-pane` + Pillow: re-implementing a terminal emulator and font
 rasteriser produces broken output (tofu holes, glyph shear, dropped
 timing).
 
-Verified on Slicer VMs (Ubuntu 22.04) 2026-08-14/15. Companion skill for the
+Verified on Ubuntu 22.04 microVMs 2026-08-14/15. Companion skill for the
 two-VM side-by-side variant on a host display: `use-dual-terminal-race`.
 
 ## Prerequisites (install once in the VM, as root)
@@ -130,7 +130,7 @@ problem, not a recording problem.
 
 **Commands with quotes or JSON: send a script, not the literal.** A
 `send-keys` string like a `curl … -d '{"cmd":"…"}'` is re-quoted by your
-shell, then by the remote `slicer vm exec`, then by tmux — unbalanced
+shell, then by the remote `dicer vm exec`, then by tmux — unbalanced
 quotes and `EOF while looking for matching '` are near-certain. Write the
 whole client sequence to a `demo.sh`, copy it into the VM, and
 `send-keys -t demo:0.1 './demo.sh'`. The composer shows one clean command
@@ -252,8 +252,8 @@ inlets-pro uplink client --url=wss://.../<name> --token=... \
 
 - **`pkill tmux` kills every session on the server** — kill by session name
   (`tmux kill-session -t X`).
-- `slicer vm exec` with a `… &`-backgrounded GUI hangs the round-trip. Use
-  `slicer vm bg exec … --shell=/bin/bash` with `setsid … </dev/null &`, or
+- `dicer vm exec` with a `… &`-backgrounded GUI hangs the round-trip. Use
+  `dicer vm bg exec … --shell=/bin/bash` with `setsid … </dev/null &`, or
   launch from the host when the display is on the host.
 - `ffmpeg -t N` self-terminates; don't also kill it on a timer. **Never
   `pkill` the capture** — a killed x11grab leaves an mp4 with no moov atom
