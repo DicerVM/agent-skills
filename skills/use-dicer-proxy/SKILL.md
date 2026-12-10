@@ -1,5 +1,5 @@
 ---
-name: use-slicer-proxy
+name: use-dicer-proxy
 description: Filter, audit, and inject secrets into HTTP(S) egress from Slicer microVMs with Slicer Proxy — default-deny allow rules, credential injection (Bearer, Basic, OAuth for Claude/Codex/Copilot/xAI), audit and passthrough modes — on Linux and macOS.
 allowed-tools: Bash
 ---

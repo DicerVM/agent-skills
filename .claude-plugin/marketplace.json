@@ -1,93 +1,93 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
-  "name": "slicer",
-  "description": "SlicerVM skills for Claude Code: Linux microVM workflows, git worktrees in VMs, Docker, filtered egress proxy, RustFS S3-compatible storage, and k3sup Kubernetes provisioning.",
+  "name": "dicer",
+  "description": "DicerVM skills for Claude Code: Linux microVM workflows, git worktrees in VMs, Docker, filtered egress proxy, RustFS S3-compatible storage, and k3sup Kubernetes provisioning.",
   "owner": {
-    "name": "SlicerVM"
+    "name": "DicerVM"
   },
   "plugins": [
     {
-      "name": "use-slicer",
+      "name": "use-dicer",
       "source": "./",
-      "skills": ["./skills/use-slicer"],
-      "description": "Use Slicer to launch, name, tag, and manage Linux microVMs for sandboxed builds, E2E tests, Docker, CI, and isolated development — works from macOS and Linux hosts",
+      "skills": ["./skills/use-dicer"],
+      "description": "Use DicerVM to launch, name, tag, and manage Firecracker microVMs on Linux for sandboxed builds, E2E tests, Docker, CI, and isolated development",
       "author": {
-        "name": "SlicerVM"
+        "name": "DicerVM"
       },
-      "homepage": "https://slicervm.com",
-      "repository": "https://github.com/slicervm/agent-skills",
+      "homepage": "https://github.com/DicerVM/dicervm",
+      "repository": "https://github.com/DicerVM/agent-skills",
       "license": "MIT",
-      "keywords": ["slicer", "microvm", "firecracker", "sandbox", "vm", "tags", "docker", "ci"],
+      "keywords": ["dicer", "microvm", "firecracker", "sandbox", "vm", "tags", "docker", "ci"],
       "strict": false
     },
     {
-      "name": "use-slicer-worktrees",
+      "name": "use-dicer-worktrees",
       "source": "./",
-      "skills": ["./skills/use-slicer-worktrees"],
-      "description": "Move a git worktree or repository into a Slicer microVM with a working, self-contained .git — push code in, let a VM or coding agent work, then pull commits back.",
+      "skills": ["./skills/use-dicer-worktrees"],
+      "description": "Move a git worktree or repository into a DicerVM microVM with a working, self-contained .git: push code in, let a VM or coding agent work, then pull commits back.",
       "author": {
-        "name": "SlicerVM"
+        "name": "DicerVM"
       },
-      "homepage": "https://slicervm.com",
-      "repository": "https://github.com/slicervm/agent-skills",
+      "homepage": "https://github.com/DicerVM/agent-skills",
+      "repository": "https://github.com/DicerVM/agent-skills",
       "license": "MIT",
-      "keywords": ["slicer", "git", "worktree", "microvm", "sandbox", "coding-agent"],
+      "keywords": ["dicer", "git", "worktree", "microvm", "sandbox", "coding-agent"],
       "strict": false
     },
     {
-      "name": "use-slicer-proxy",
+      "name": "use-dicer-proxy",
       "source": "./",
-      "skills": ["./skills/use-slicer-proxy"],
-      "description": "Filter, audit, and inject secrets into HTTP(S) egress from Slicer microVMs with Slicer Proxy — default-deny allow rules, credential injection, audit and passthrough modes, on Linux and macOS.",
+      "skills": ["./skills/use-dicer-proxy"],
+      "description": "Filter, audit, and inject secrets into HTTP(S) egress from DicerVM microVMs with the DicerVM proxy: default-deny allow rules, credential injection, audit and passthrough modes.",
       "author": {
-        "name": "SlicerVM"
+        "name": "DicerVM"
       },
-      "homepage": "https://slicervm.com",
-      "repository": "https://github.com/slicervm/agent-skills",
+      "homepage": "https://github.com/DicerVM/agent-skills",
+      "repository": "https://github.com/DicerVM/agent-skills",
       "license": "MIT",
-      "keywords": ["slicer", "proxy", "egress", "secrets", "security", "microvm", "firewall"],
+      "keywords": ["dicer", "proxy", "egress", "secrets", "security", "microvm", "firewall"],
       "strict": false
     },
     {
       "name": "use-docker",
       "source": "./",
       "skills": ["./skills/use-docker"],
-      "description": "Install and use a current Docker Engine release on Ubuntu, Debian, and Slicer VMs with Docker's official installer and non-root access.",
+      "description": "Install and use a current Docker Engine release on Ubuntu, Debian, and DicerVM VMs with Docker's official installer and non-root access.",
       "author": {
-        "name": "SlicerVM"
+        "name": "DicerVM"
       },
-      "homepage": "https://github.com/slicervm/agent-skills",
-      "repository": "https://github.com/slicervm/agent-skills",
+      "homepage": "https://github.com/DicerVM/agent-skills",
+      "repository": "https://github.com/DicerVM/agent-skills",
       "license": "MIT",
-      "keywords": ["docker", "containers", "compose", "ubuntu", "debian", "slicer", "vm"],
+      "keywords": ["docker", "containers", "compose", "ubuntu", "debian", "dicer", "vm"],
       "strict": false
     },
     {
       "name": "use-k3sup",
       "source": "./",
       "skills": ["./skills/use-k3sup"],
-      "description": "Provision K3s clusters with k3sup (single-node and k3sup-pro HA) on local, Slicer, and remote VMs.",
+      "description": "Provision K3s clusters with k3sup (single-node and k3sup-pro HA) on local, DicerVM, and remote VMs.",
       "author": {
-        "name": "SlicerVM"
+        "name": "DicerVM"
       },
-      "homepage": "https://github.com/slicervm/agent-skills",
-      "repository": "https://github.com/slicervm/agent-skills",
+      "homepage": "https://github.com/DicerVM/agent-skills",
+      "repository": "https://github.com/DicerVM/agent-skills",
       "license": "MIT",
-      "keywords": ["k3s", "kubernetes", "k3sup", "k3sup-pro", "slicer", "vm"],
+      "keywords": ["k3s", "kubernetes", "k3sup", "k3sup-pro", "dicer", "vm"],
       "strict": false
     },
     {
       "name": "use-s3-rustfs",
       "source": "./",
       "skills": ["./skills/use-s3-rustfs"],
-      "description": "Install and run RustFS, an S3-compatible object storage server, inside a Slicer VM and use it with boto3, aws-cli, or mc.",
+      "description": "Install and run RustFS, an S3-compatible object storage server, inside a DicerVM VM and use it with boto3, aws-cli, or mc.",
       "author": {
-        "name": "SlicerVM"
+        "name": "DicerVM"
       },
-      "homepage": "https://github.com/slicervm/agent-skills",
-      "repository": "https://github.com/slicervm/agent-skills",
+      "homepage": "https://github.com/DicerVM/agent-skills",
+      "repository": "https://github.com/DicerVM/agent-skills",
       "license": "MIT",
-      "keywords": ["s3", "rustfs", "object-storage", "slicer", "vm", "boto3", "aws-cli"],
+      "keywords": ["s3", "rustfs", "object-storage", "dicer", "vm", "boto3", "aws-cli"],
       "strict": false
     }
   ]

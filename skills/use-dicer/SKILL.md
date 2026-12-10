@@ -1,5 +1,5 @@
 ---
-name: use-slicer
+name: use-dicer
 description: Creates and manages Slicer Linux microVMs on macOS and Linux hosts, including startup, status checks, shutdown, relaunch, and disk forks. Use for declarative project workspaces with slicer workspace, sandboxed builds, E2E tests, Docker, headless browser and DOM rendering, CI, isolated development, and offline VMs.
 allowed-tools: Bash
 ---

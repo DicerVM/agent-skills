@@ -1,5 +1,5 @@
 ---
-name: use-slicer-worktrees
+name: use-dicer-worktrees
 description: Move a git worktree or repository into a Slicer microVM with a working, self-contained .git — prefer agent `--worktree` mode for coding sandboxes, use `slicer wt push` for manual VM flows, then pull commits back.
 allowed-tools: Bash
 ---
