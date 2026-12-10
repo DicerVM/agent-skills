@@ -22,7 +22,7 @@ is enabled by default; VMs can run without a NIC while retaining vsock
 management. Read
 [references/offline-vms.md](references/offline-vms.md) for the online preparation → offline fork workflow.
 
-Docs: https://github.com/DicerVM/dicervm (see `docs/` in that repository)
+Docs: https://dicervm.github.io
 
 DicerVM serves the same REST API as SlicerVM, so the SlicerVM SDKs work
 against it unchanged: the Go SDK (`github.com/slicervm/sdk`) and the

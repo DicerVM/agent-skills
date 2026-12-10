@@ -14,7 +14,7 @@ DicerVM Proxy is a daemon that runs alongside DicerVM and becomes the only egres
 - Expire rules automatically with a TTL
 - Passthrough raw TCP (SSH, Postgres, cert-pinned clients) without TLS termination
 
-This skill assumes a running DicerVM daemon — see the `use-dicer` skill for connecting to one. Docs: https://github.com/DicerVM/dicervm (`docs/` in that repository).
+This skill assumes a running DicerVM daemon — see the `use-dicer` skill for connecting to one. Docs: https://dicervm.github.io/docs/proxy/overview
 
 ## Concepts
 
@@ -30,7 +30,7 @@ DicerVM Proxy separates three nouns:
 
 - `:3128` — plaintext listener → `HTTP_PROXY=http://:<token>@<ip>:3128`
 - `:3129` — TLS listener → `HTTPS_PROXY=https://proxy:<token>@<ip>:3129`
-- Proxy IP: defaults to `192.168.222.1` (set with `--bind`).
+- Proxy IP: defaults to `192.168.222.1` (`proxy.bind` in the host group).
 
 The `:3129` outer certificate is signed by the host group CA, so a guest that already trusts the DicerVM CA validates it with no extra flags.
 
@@ -38,38 +38,35 @@ The `:3129` outer certificate is signed by the host group CA, so a guest that al
 
 DicerVM Proxy only makes sense with **isolated networking** — the only mode where the proxy is the sole egress path. In bridge mode the VM has direct NAT'd Internet and bypasses the proxy entirely, so rules do nothing.
 
-1. Generate an isolated config that drops all egress except the proxy ports:
+The daemon runs the proxy for every host group that has a `proxy:` block; there is no separate proxy process.
+
+1. Generate an isolated config that drops all egress; the proxy's two ports are allowed automatically and a CA is generated for the group:
 
 ```bash
 dicer new sbox --count=0 \
   --net=isolated \
   --drop=0.0.0.0/0 \
-  --allow=192.168.222.1:3128 \
-  --allow=192.168.222.1:3129 \
+  --proxy \
   --find-ssh-keys=false \
-  --ca \
   --socket ./dicer.sock \
   > dicer.yaml
 ```
 
-2. Pre-generate the CA for the host group (writes `./.dicer/ca/sbox/`):
+This writes:
 
-```bash
-sudo dicer ca init --hostgroup sbox
+```yaml
+    network:
+      mode: isolated
+      drop: ["0.0.0.0/0"]
+    proxy:
+      bind: 192.168.222.1   # put on a dummy interface if no interface has it
+      mode: strict          # or audit
+      # deny_cidrs: [...]   # default: private/link-local ranges + the host's subnets
 ```
 
-3. Start the proxy (terminal 1). A concrete `--bind` IPv4 auto-creates a per-IP dummy adapter, which needs `sudo` (`CAP_NET_ADMIN`):
+`deny_cidrs` blocks the proxy from dialing ranges *after* DNS resolution and wins over any client allow rule. The default already covers private ranges, loopback and the host's own subnets.
 
-```bash
-sudo dicer proxy up \
-  --hostgroup sbox \
-  --bind 192.168.222.1 \
-  --deny-cidr 192.168.1.0/24
-```
-
-`--deny-cidr` blocks the proxy from dialing ranges *after* DNS resolution — always exclude your LAN range (consider `127.0.0.1/8` too). Deny-CIDRs win over any client allow rule.
-
-4. Start DicerVM (terminal 2). `dicer.yaml` is the default name, so no argument is needed:
+2. Start DicerVM. `dicer.yaml` is the default name, so no argument is needed; the proxy starts before any VM boots:
 
 ```bash
 sudo dicer up
@@ -179,11 +176,11 @@ List and delete secrets with `dicer proxy secret list` / `dicer proxy secret del
 
 ## Audit mode — discover the paths a workload needs
 
-Start the proxy with `--mode=audit` to log the method + path of denied HTTPS requests. It MITMs unknown TLS far enough to read the first inner request, logs it, then returns `403` without forwarding upstream:
+Set `mode: audit` in the group's `proxy:` block and restart `dicer up` to log the method + path of denied HTTPS requests. The proxy MITMs unknown TLS far enough to read the first inner request, logs it, then returns `403` without forwarding upstream:
 
-```bash
-sudo dicer proxy up --hostgroup sbox --bind 192.168.222.1 \
-  --deny-cidr 192.168.1.0/24 --mode=audit
+```yaml
+    proxy:
+      mode: audit
 ```
 
 Log lines look like:
@@ -192,7 +189,7 @@ Log lines look like:
 deny client=web-1 method=GET scheme=https host=api.example.com port=443 path=/v1/models mode=audit reason=no-rule
 ```
 
-Use the output to write precise allow rules, then restart the proxy in the default `strict` mode for enforcement. Audit mode relies on the guest trusting the DicerVM Proxy CA; pinned-cert clients fail closed (host-only logging).
+Use the output to write precise allow rules, then switch back to `mode: strict` (the default) and restart the daemon for enforcement. Audit mode relies on the guest trusting the DicerVM Proxy CA; pinned-cert clients fail closed (host-only logging).
 
 ## Passthrough — raw TCP (SSH, Postgres, pinned certs)
 
@@ -255,7 +252,7 @@ sudo dicer-agent proxy tunnel add pg --listen 127.0.0.1:5432 db.internal:5432
 ssh -o ProxyCommand='dicer-agent proxy connect %h:%p' user@bastion
 ```
 
-See the DicerVM repository docs (https://github.com/DicerVM/dicervm) for the helper, tunnel management, and Docker build caveats (containers need the CA at `/runner/ca.crt` added to their trust store).
+See https://dicervm.github.io/docs/proxy/transparent for the helper, tunnel management, and Docker build caveats (containers need the CA at `/runner/ca.crt` added to their trust store).
 
 ## Troubleshooting: connections reach nothing, or reach it silently
 
@@ -267,8 +264,8 @@ multi-hour, multi-theory investigation to resolve once (a host firewall was
 set to block incoming connections) — use this
 order to get there in minutes instead:
 
-1. **Reach for `--trace` first, before any other theory.** `dicer proxy up
-   --trace` drops the logger to Debug and logs every stage of the CONNECT
+1. **Reach for `trace: true` first, before any other theory.** Setting
+   `trace: true` in the group's `proxy:` block logs every stage of the CONNECT
    path: `connection accepted` (raw TCP accept, before any HTTP parsing) →
    `request received` → `authenticated` → `rule matched` → `egress check
    passed` → `hijacked connection` → `wrote CONNECT 200` → `issued MITM leaf`

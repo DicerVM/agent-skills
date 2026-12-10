@@ -2,7 +2,7 @@
 
 [Agent Skills](https://agentskills.io/) that teach coding agents to use
 [DicerVM](https://github.com/DicerVM/dicervm), which runs Firecracker
-microVMs on Linux. The skills use the `dicer` CLI.
+microVMs on Linux. The skills use the `dicer` CLI. Documentation: https://dicervm.github.io
 
 This repository is a fork of
 [slicervm/agent-skills](https://github.com/slicervm/agent-skills), adapted

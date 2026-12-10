@@ -65,7 +65,7 @@ How you bind the API also fixes the auth setting — `--api-auth` defaults to on
   - an [inlets](https://inlets.dev) tunnel — good behind NAT or without a public IP; inlets can terminate TLS for you; or
   - [Caddy](https://caddyserver.com) as a reverse proxy with automatic Let's Encrypt certificates, forwarding to the loopback API.
 
-  See `docs/api-contract.md` in the [DicerVM repository](https://github.com/DicerVM/dicervm) for the API.
+  See the [REST API reference](https://dicervm.github.io/docs/reference/api).
 
 ## ⚠️ Avoid CIDR and host group conflicts
 
